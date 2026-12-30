@@ -59,9 +59,12 @@ public class HeaderTextWidget extends FlowchartTextFieldWidget {
         return Math.max(MIN_WIDTH, (int) Math.ceil(textWidth) + padding + CURSOR_WIDTH);
     }
 
+    // The field auto-sizes after each edit. Allowing horizontal scrolling makes
+    // ModularUI skip its current-width check, which otherwise rejects the next key
+    // before this resize can make room for it.
     @Override
     public boolean canScrollHorizontally() {
-        return false;
+        return true;
     }
 
     @Override
