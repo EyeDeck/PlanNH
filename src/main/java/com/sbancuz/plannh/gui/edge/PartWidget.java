@@ -20,10 +20,10 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import lombok.Getter;
 
 /**
- * A {@code PartWidget} is the widget of one {@link ArrowPart}. A left click on a part of one edge removes the edge. A
- * left click on a trunk doesn't remove an edge, and the player gets a message with the number of edges of the trunk.
- * {@link #onMousePressed} takes the port of a knot branch out of the knot on a double click. The mouse passes through a
- * widget that isn't interactive.
+ * A {@code PartWidget} is the widget of one {@link ArrowPart}. A left click on a part of one edge removes the edge on
+ * release. Dragging a part pans the canvas without deleting it. A left click on a trunk doesn't remove an edge, and the
+ * player gets a message with the number of edges of the trunk. A double click takes the port of a knot branch out of
+ * the knot. The mouse passes through a widget that isn't interactive.
  */
 public final class PartWidget extends Widget<PartWidget> implements Interactable {
 
@@ -34,7 +34,14 @@ public final class PartWidget extends Widget<PartWidget> implements Interactable
     @Getter
     private @Nullable ArrowPart part;
     private final Area placed = new Area();
+    private IDrawable[] layers = new IDrawable[0];
     private final DoubleClick doubleClick = new DoubleClick();
+
+    private @Nullable ArrowPart pressedPart;
+    private int pressedEdge;
+    private int pressMouseX, pressMouseY;
+    private boolean dragged;
+    private boolean untieOnRelease;
 
     public PartWidget(final ArrowLayer layer, final boolean isInteractive) {
         this.layer = layer;
@@ -49,6 +56,7 @@ public final class PartWidget extends Widget<PartWidget> implements Interactable
      */
     public void show(@Nullable final ArrowPart shownPart, final Area box, final IDrawable... layers) {
         part = shownPart;
+        this.layers = layers;
         placed.set(box.x, box.y, box.w(), box.h());
         // `drawTree()` of MUI2 calls `drawBackground()` on each child before the layout of any child, and
         // `drawOverlay()` after the layout. Draw the part as an overlay
@@ -89,12 +97,74 @@ public final class PartWidget extends Widget<PartWidget> implements Interactable
     public @NotNull Result onMousePressed(final int mouseButton) {
         if (!(mouseButton == 0 && isInteractive && part != null)) return Result.IGNORE;
 
-        final IntList edgeIds = part.edgeIds();
-        final int id = edgeIds.getInt(0);
-        if (part.isTrunk()) PlanAPI.showMessage("plannh.gui.arrow.shared", edgeIds.size());
-        else if (!layer.isKnotBranch(id)) layer.removeEdge(id);
-        else if (doubleClick.completesWithPress()) layer.untieBranch(id);
+        pressedPart = part;
+        pressedEdge = part.edgeIds()
+            .getInt(0);
+        pressMouseX = getContext().getAbsMouseX();
+        pressMouseY = getContext().getAbsMouseY();
+        dragged = false;
+        untieOnRelease = !part.isTrunk() && layer.isKnotBranch(pressedEdge) && doubleClick.completesWithPress();
+        layer.getCanvas()
+            .onDragStart(mouseButton);
         return Result.SUCCESS;
+    }
+
+    @Override
+    public void onMouseDrag(final int mouseButton, final long timeSinceClick) {
+        if (pressedPart == null || mouseButton != 0) return;
+        if (getContext().getAbsMouseX() == pressMouseX && getContext().getAbsMouseY() == pressMouseY) return;
+        dragged = true;
+        layer.getCanvas()
+            .onDrag(mouseButton, timeSinceClick);
+    }
+
+    @Override
+    public @NotNull Result onMouseTapped(final int mouseButton) {
+        if (mouseButton == 0) finishPress();
+        return mouseButton == 0 ? Result.SUCCESS : Result.IGNORE;
+    }
+
+    @Override
+    public boolean onMouseRelease(final int mouseButton) {
+        if (mouseButton != 0 || pressedPart == null) return false;
+        finishPress();
+        return true;
+    }
+
+    private void finishPress() {
+        final ArrowPart pressed = pressedPart;
+        if (pressed == null) return;
+        final int id = pressedEdge;
+        final boolean wasDragged = dragged || getContext().getAbsMouseX() != pressMouseX
+            || getContext().getAbsMouseY() != pressMouseY;
+        pressedPart = null;
+        layer.getCanvas()
+            .onDragEnd(true);
+        if (wasDragged) return;
+        if (pressed.isTrunk()) {
+            PlanAPI.showMessage(
+                "plannh.gui.arrow.shared",
+                pressed.edgeIds()
+                    .size());
+        } else if (!layer.isKnotBranch(id)) {
+            layer.popEdge(id);
+            layer.removeEdge(id);
+        } else if (untieOnRelease) {
+            layer.popEdge(id);
+            layer.untieBranch(id);
+        }
+    }
+
+    void popEdge(final int edgeId) {
+        if (part != null && part.edgeIds()
+            .contains(edgeId)) pop();
+    }
+
+    /** Leave a short animated copy of this part while its edge is removed. */
+    private void pop() {
+        if (part == null) return;
+        layer.getCanvas()
+            .child(new LinkDeletionAnimation(new Area(placed), layers));
     }
 
     @Override

@@ -64,6 +64,7 @@ public final class ArrowLayer extends ParentWidget<ArrowLayer> implements RouteL
     /** Frames without a node move before the nets near the moved nodes are routed again. */
     private static final int SETTLE_FRAMES = 10;
 
+    @Getter
     private final CanvasWidget canvas;
     private RouteSettings settings = ArrowsConfig.routeSettings();
     private ChartRouter router = new ChartRouter(settings, PlanNH.BACKGROUND.getWorkers());
@@ -679,6 +680,23 @@ public final class ArrowLayer extends ParentWidget<ArrowLayer> implements RouteL
         canvas.remove(previewEscapes);
         preview = null;
         previewEscapes = null;
+    }
+
+    /** Animate every visible part of the edge before removing it. */
+    public void popEdge(final int edgeId) {
+        final List<PartWidget> parts = new ArrayList<>();
+        collectEdgeParts(canvas, edgeId, parts);
+        for (final PartWidget widget : parts) widget.popEdge(edgeId);
+    }
+
+    private void collectEdgeParts(final IWidget widget, final int edgeId, final List<PartWidget> out) {
+        if (!widget.isEnabled()) return;
+        if (widget instanceof PartWidget partWidget) {
+            final ArrowPart part = partWidget.getPart();
+            if (part != null && part.edgeIds()
+                .contains(edgeId)) out.add(partWidget);
+        }
+        for (final IWidget child : widget.getChildren()) collectEdgeParts(child, edgeId, out);
     }
 
     /**
