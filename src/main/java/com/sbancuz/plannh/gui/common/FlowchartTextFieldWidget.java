@@ -38,7 +38,7 @@ public abstract class FlowchartTextFieldWidget extends BaseTextFieldWidget<Flowc
 
     /** The field and a pencil right after it, in a row as wide as both. Call after the theme is set. */
     public Flow withPencil() {
-        final PencilWidget pencil = new PencilWidget(parent, getWidgetThemeOverride());
+        final PencilWidget pencil = new PencilWidget(this, getWidgetThemeOverride());
         return FlowchartFlow.row(parent)
             .name("text.pencilRow")
             .coverChildren()
@@ -46,6 +46,13 @@ public abstract class FlowchartTextFieldWidget extends BaseTextFieldWidget<Flowc
             .crossAxisAlignment(Alignment.CrossAxis.CENTER)
             .child(this)
             .child(pencil);
+    }
+
+    /** Focus this field and select its contents for immediate replacement. */
+    public void focusAndSelectAll() {
+        getContext().focus(this);
+        if (!handler.getText()
+            .isEmpty()) handler.markAll();
     }
 
     @Override
