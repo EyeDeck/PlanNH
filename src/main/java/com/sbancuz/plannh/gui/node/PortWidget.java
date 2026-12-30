@@ -188,15 +188,16 @@ public class PortWidget extends Widget<PortWidget> implements Interactable, IDra
 
     @Override
     public @NotNull Result onKeyPressed(char typedChar, int keyCode) {
+        // Consume R/U so NEI doesn't also handle them using its own coordinate-based hover.
         if (keyCode == RECIPE_KEY.getKeyCode()) {
             GuiCraftingRecipe.openRecipeGui("item", stack.item);
             if (portType.isSupportsEdge() && !portType.isEdgeSource()) canvas.setNeiTransferSource(this);
-            return Result.ACCEPT;
+            return Result.SUCCESS;
         }
         if (keyCode == USAGE_KEY.getKeyCode()) {
             GuiUsageRecipe.openRecipeGui("item", stack.item);
             if (portType.isSupportsEdge() && portType.isEdgeSource()) canvas.setNeiTransferSource(this);
-            return Result.ACCEPT;
+            return Result.SUCCESS;
         }
         return Interactable.super.onKeyPressed(typedChar, keyCode);
     }
